@@ -21,6 +21,7 @@ export async function onRequestPost(context) {
   const phone = normalize(body?.phone, 30);
   const city = normalize(body?.city, 100);
   const pet_type = normalize(body?.pet_type, 20);
+  const interest = normalize(body?.interest, 20);
   const website = normalize(body?.website, 200);
 
   // Honeypot: genuine users should never fill this hidden field.
@@ -47,6 +48,11 @@ export async function onRequestPost(context) {
     fieldErrors.pet_type = 'Please select a valid pet type.';
   }
 
+  const allowedInterests = new Set(['', 'profiles', 'shopping', 'services', 'insurance', 'all']);
+  if (!allowedInterests.has(interest)) {
+    fieldErrors.interest = 'Please select a valid area of interest.';
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     return json({ message: 'Please check your details.', fieldErrors }, 400);
   }
@@ -63,10 +69,10 @@ export async function onRequestPost(context) {
 
     await env.DB
       .prepare(`
-        INSERT INTO waitlist (full_name, email, phone, city, pet_type)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO waitlist (full_name, email, phone, city, pet_type, interest)
+        VALUES (?, ?, ?, ?, ?, ?)
       `)
-      .bind(full_name, email, phone || null, city || null, pet_type || null)
+      .bind(full_name, email, phone || null, city || null, pet_type || null, interest || null)
       .run();
 
     return json({ success: true }, 201);

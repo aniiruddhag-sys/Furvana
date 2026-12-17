@@ -10,15 +10,72 @@ window.addEventListener('scroll', () => {
   }
 });
 
+const setNavigationOpen = (isOpen) => {
+  header.classList.toggle('nav-open', isOpen);
+  toggleButton?.setAttribute('aria-expanded', String(isOpen));
+};
+
 toggleButton?.addEventListener('click', () => {
-  header.classList.toggle('nav-open');
+  setNavigationOpen(!header.classList.contains('nav-open'));
 });
 
 navLinks.forEach((link) => {
-  link.addEventListener('click', () => {
-    header.classList.remove('nav-open');
-  });
+  link.addEventListener('click', () => setNavigationOpen(false));
 });
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && header.classList.contains('nav-open')) {
+    setNavigationOpen(false);
+    toggleButton?.focus();
+  }
+});
+
+// Accessible, keyboard-operable product tour tabs.
+(function () {
+  const tabs = Array.from(document.querySelectorAll('[data-tour-tab]'));
+  const panels = Array.from(document.querySelectorAll('[data-tour-panel]'));
+  if (!tabs.length || tabs.length !== panels.length) return;
+
+  const activateTab = (activeTab, moveFocus = false) => {
+    const activeName = activeTab.dataset.tourTab;
+
+    tabs.forEach((tab) => {
+      const isActive = tab === activeTab;
+      tab.classList.toggle('is-active', isActive);
+      tab.setAttribute('aria-selected', String(isActive));
+      tab.tabIndex = isActive ? 0 : -1;
+    });
+
+    panels.forEach((panel) => {
+      const isActive = panel.dataset.tourPanel === activeName;
+      panel.hidden = !isActive;
+    });
+
+    if (moveFocus) activeTab.focus();
+  };
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activateTab(tab));
+
+    tab.addEventListener('keydown', (event) => {
+      let nextIndex = index;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+        nextIndex = (index + 1) % tabs.length;
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+        nextIndex = (index - 1 + tabs.length) % tabs.length;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = tabs.length - 1;
+      } else {
+        return;
+      }
+
+      event.preventDefault();
+      activateTab(tabs[nextIndex], true);
+    });
+  });
+})();
 
 const progressFill = document.querySelector('.progress-bar__fill');
 if (progressFill) {
@@ -92,7 +149,17 @@ if (progressFill) {
     const error = errorElements.get(name);
     const field = form.elements[name];
     if (error) error.textContent = message;
-    if (field) field.classList.add('has-error');
+    if (field?.classList) {
+      field.classList.add('has-error');
+    } else {
+      const group = Array.from(form.querySelectorAll('[data-error-group]'))
+        .find((element) => element.dataset.errorGroup === name);
+      group?.classList.add('has-error');
+    }
+  };
+
+  const focusFirstError = () => {
+    form.querySelector('input.has-error, select.has-error, textarea.has-error, [data-error-group].has-error input')?.focus();
   };
 
   const validateClientSide = (data) => {
@@ -125,6 +192,14 @@ if (progressFill) {
   const openModal = (trigger) => {
     lastTrigger = trigger || document.activeElement;
     clearErrors();
+
+    const suggestedInterest = trigger?.dataset?.interestValue;
+    if (suggestedInterest) {
+      const suggestedOption = Array.from(form.querySelectorAll('input[name="interest"]'))
+        .find((option) => option.value === suggestedInterest);
+      if (suggestedOption) suggestedOption.checked = true;
+    }
+
     formView.hidden = false;
     successView.hidden = true;
     modal.classList.add('is-open');
@@ -173,6 +248,7 @@ if (progressFill) {
       const error = errorElements.get(field.name);
       if (error) error.textContent = '';
       field.classList.remove('has-error');
+      field.closest('[data-error-group]')?.classList.remove('has-error');
       formError.textContent = '';
       formError.classList.remove('is-visible');
     });
@@ -180,6 +256,7 @@ if (progressFill) {
       const error = errorElements.get(field.name);
       if (error) error.textContent = '';
       field.classList.remove('has-error');
+      field.closest('[data-error-group]')?.classList.remove('has-error');
     });
   });
 
@@ -193,12 +270,12 @@ if (progressFill) {
       phone: String(formData.get('phone') || '').trim(),
       city: String(formData.get('city') || '').trim(),
       pet_type: String(formData.get('pet_type') || '').trim(),
+      interest: String(formData.get('interest') || '').trim(),
       website: String(formData.get('website') || '').trim(),
     };
 
     if (!validateClientSide(data)) {
-      const firstErrorField = form.querySelector('.has-error');
-      firstErrorField?.focus();
+      focusFirstError();
       return;
     }
 
@@ -229,8 +306,7 @@ if (progressFill) {
           Object.entries(result.fieldErrors).forEach(([field, message]) => {
             setFieldError(field, message);
           });
-          const firstErrorField = form.querySelector('.has-error');
-          firstErrorField?.focus();
+          focusFirstError();
         } else if (response.status === 409) {
           showSuccess();
         } else {
