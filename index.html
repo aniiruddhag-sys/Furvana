@@ -46,7 +46,7 @@ content="https://furvana.in/assets/og-image.png">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 
 </head>
 
@@ -472,8 +472,12 @@ content="https://furvana.in/assets/og-image.png">
                 <div class="waitlist-success-icon" aria-hidden="true">✓</div>
                 <p class="eyebrow">You're in</p>
                 <h2>You're on the list. 🐾</h2>
-                <p>Thanks for joining Furvana. We'll be in touch with your exclusive launch access.</p>
-                <button type="button" class="secondary-btn" data-waitlist-close>Close</button>
+                <p id="waitlist-success-message" aria-live="polite">Thanks for joining Furvana. We'll keep you posted as launch details are confirmed.</p>
+                <div class="waitlist-success-actions">
+                    <button type="button" class="secondary-btn" id="waitlist-share" aria-describedby="waitlist-share-status">Share with a pet parent</button>
+                    <button type="button" class="secondary-btn" data-waitlist-close>Close</button>
+                </div>
+                <p class="waitlist-share-status" id="waitlist-share-status" role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
         </div>
     </div>
@@ -498,7 +502,7 @@ content="https://furvana.in/assets/og-image.png">
         </div>
     </footer>
 
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
 </body>
 
 </html>
