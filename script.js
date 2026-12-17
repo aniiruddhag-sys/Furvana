@@ -124,10 +124,13 @@ if (progressFill) {
   const successView = document.querySelector('#waitlist-success');
   const submitButton = document.querySelector('#waitlist-submit');
   const formError = document.querySelector('#waitlist-form-error');
+  const successMessage = document.querySelector('#waitlist-success-message');
+  const shareButton = document.querySelector('#waitlist-share');
+  const shareStatus = document.querySelector('#waitlist-share-status');
   const openers = document.querySelectorAll('[data-waitlist-open]');
   const closeButtons = document.querySelectorAll('[data-waitlist-close]');
 
-  if (!modal || !form || !formView || !successView || !submitButton || !formError) return;
+  if (!modal || !form || !formView || !successView || !submitButton || !formError || !successMessage || !shareButton || !shareStatus) return;
 
   const firstInput = document.querySelector('#waitlist-name');
   let lastTrigger = null;
@@ -192,6 +195,7 @@ if (progressFill) {
   const openModal = (trigger) => {
     lastTrigger = trigger || document.activeElement;
     clearErrors();
+    shareStatus.textContent = '';
 
     const suggestedInterest = trigger?.dataset?.interestValue;
     if (suggestedInterest) {
@@ -222,7 +226,54 @@ if (progressFill) {
     }
   };
 
+  const successMessages = {
+    profiles: 'Thanks for sharing that daily care is your priority. We’ll keep you posted as Furvana takes shape.',
+    shopping: 'Thanks for sharing that shopping for your pet matters most. We’ll keep you posted as Furvana takes shape.',
+    services: 'Thanks for sharing that local pet services matter most. We’ll keep you posted as Furvana takes shape.',
+    insurance: 'Thanks for sharing that pet protection matters most. We’ll keep you posted as Furvana takes shape.',
+    all: 'Thanks for being excited about all of Furvana. We’ll keep you posted as launch details are confirmed.',
+  };
+
+  const updateSuccessMessage = () => {
+    const selectedInterest = form.querySelector('input[name="interest"]:checked')?.value;
+    successMessage.textContent = successMessages[selectedInterest] ||
+      'Thanks for joining Furvana. We’ll keep you posted as launch details are confirmed.';
+    shareStatus.textContent = '';
+  };
+
+  const shareWaitlist = async () => {
+    const shareUrl = document.querySelector('link[rel="canonical"]')?.href ||
+      new URL('/', window.location.origin).href;
+    const shareText = `Join me on the Furvana waitlist for pet care updates: ${shareUrl}`;
+    shareStatus.textContent = '';
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'Join the Furvana waitlist',
+          text: shareText,
+          url: shareUrl,
+        });
+        shareStatus.textContent = 'Thanks for sharing Furvana with a pet parent.';
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard sharing is unavailable.');
+      }
+      await navigator.clipboard.writeText(shareText);
+      shareStatus.textContent = 'Invitation copied. Paste it into a message to a pet parent.';
+    } catch {
+      shareStatus.textContent = 'Sharing is unavailable in this browser. Copy furvana.in from the address bar to invite a pet parent.';
+    }
+  };
+
   const showSuccess = () => {
+    updateSuccessMessage();
     formView.hidden = true;
     successView.hidden = false;
     const successClose = successView.querySelector('[data-waitlist-close]');
@@ -232,6 +283,8 @@ if (progressFill) {
   openers.forEach((opener) => {
     opener.addEventListener('click', () => openModal(opener));
   });
+
+  shareButton.addEventListener('click', shareWaitlist);
 
   closeButtons.forEach((button) => {
     button.addEventListener('click', closeModal);
