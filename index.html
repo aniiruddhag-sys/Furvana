@@ -46,7 +46,7 @@ content="https://furvana.in/assets/og-image.png">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 
 </head>
 
@@ -65,16 +65,18 @@ content="https://furvana.in/assets/og-image.png">
                 <img src="assets/logo.png" alt="Furvana logo">
                 <span>Furvana</span>
             </a>
-            <button class="nav-toggle" aria-label="Toggle navigation">
+            <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="primary-navigation">
                 <span></span>
                 <span></span>
                 <span></span>
             </button>
-            <nav class="nav-menu">
+            <nav class="nav-menu" id="primary-navigation">
                 <ul>
                     <li><a href="#features">Features</a></li>
-                    <li><a href="#showcase">Plans</a></li>
+                    <li><a href="#showcase">How it works</a></li>
+                    <li><a href="#tour">Explore</a></li>
                     <li><a href="#about">Why Furvana</a></li>
+                    <li><a href="#faq">FAQ</a></li>
                     <li><a href="#contact">Contact</a></li>
                 </ul>
             </nav>
@@ -108,10 +110,10 @@ content="https://furvana.in/assets/og-image.png">
             </div>
             <div class="hero-visual">
                 <div class="phone phone-one">
-                    <img src="assets/hero-phone-1.png" alt="Furvana home screen">
+                    <img src="assets/hero-phone-1.png" alt="Furvana marketplace screen">
                 </div>
                 <div class="phone phone-two">
-                    <img src="assets/hero-phone-2.png" alt="Furvana marketplace">
+                    <img src="assets/hero-phone-2.png" alt="Furvana services and booking screen">
                 </div>
                 <div class="phone phone-three">
                     <img src="assets/hero-phone-3.png" alt="Furvana insurance interface">
@@ -179,6 +181,99 @@ content="https://furvana.in/assets/og-image.png">
         </div>
     </section>
 
+    <section id="tour" class="section tour" aria-labelledby="tour-title">
+        <div class="container">
+            <div class="section-header tour-header">
+                <p class="eyebrow">Explore the preview</p>
+                <h2 id="tour-title">A closer look at connected pet care.</h2>
+                <p>These screens show the direction Furvana is taking. Pick a feature to explore its product concept.</p>
+            </div>
+
+            <div class="tour-layout">
+                <div class="tour-tabs" role="tablist" aria-label="Explore Furvana features" aria-orientation="vertical">
+                    <button class="tour-tab is-active" type="button" id="tour-tab-care" role="tab" aria-selected="true" aria-controls="tour-panel-care" tabindex="0" data-tour-tab="care">
+                        <span class="tour-tab-number" aria-hidden="true">01</span>
+                        <span><strong>Daily care</strong><small>Profiles, routines and tips</small></span>
+                    </button>
+                    <button class="tour-tab" type="button" id="tour-tab-shop" role="tab" aria-selected="false" aria-controls="tour-panel-shop" tabindex="-1" data-tour-tab="shop">
+                        <span class="tour-tab-number" aria-hidden="true">02</span>
+                        <span><strong>Marketplace</strong><small>Food and pet essentials</small></span>
+                    </button>
+                    <button class="tour-tab" type="button" id="tour-tab-services" role="tab" aria-selected="false" aria-controls="tour-panel-services" tabindex="-1" data-tour-tab="services">
+                        <span class="tour-tab-number" aria-hidden="true">03</span>
+                        <span><strong>Local services</strong><small>Care providers and bookings</small></span>
+                    </button>
+                    <button class="tour-tab" type="button" id="tour-tab-protection" role="tab" aria-selected="false" aria-controls="tour-panel-protection" tabindex="-1" data-tour-tab="protection">
+                        <span class="tour-tab-number" aria-hidden="true">04</span>
+                        <span><strong>Pet protection</strong><small>Insurance plan preview</small></span>
+                    </button>
+                </div>
+
+                <div class="tour-panels">
+                    <article class="tour-panel" id="tour-panel-care" role="tabpanel" aria-labelledby="tour-tab-care" tabindex="0" data-tour-panel="care">
+                        <div class="tour-screen"><img src="assets/hero-phone-4.png" alt="Furvana pet dashboard concept with pet profiles, care advice and recommendations"></div>
+                        <div class="tour-copy">
+                            <p class="eyebrow">Daily care</p>
+                            <h3>Keep the little details in one place.</h3>
+                            <p>The product concept brings pet profiles, helpful care guidance and everyday routines together.</p>
+                            <ul class="tour-benefits">
+                                <li>Space for each pet in your family</li>
+                                <li>Care notes and reminders</li>
+                                <li>Tips shaped around your pet</li>
+                            </ul>
+                            <button type="button" class="primary-btn tour-cta" data-waitlist-open data-interest-value="profiles">Join the waitlist</button>
+                        </div>
+                    </article>
+
+                    <article class="tour-panel" id="tour-panel-shop" role="tabpanel" aria-labelledby="tour-tab-shop" tabindex="0" data-tour-panel="shop" hidden>
+                        <div class="tour-screen"><img src="assets/hero-phone-1.png" alt="Furvana marketplace concept with pet food, accessories and product cards"></div>
+                        <div class="tour-copy">
+                            <p class="eyebrow">Marketplace</p>
+                            <h3>Find everyday essentials for your pet.</h3>
+                            <p>Explore a planned shopping experience for food, toys, accessories and other pet essentials.</p>
+                            <ul class="tour-benefits">
+                                <li>Browse pet-focused categories</li>
+                                <li>See product details and ratings</li>
+                                <li>Keep favourite finds together</li>
+                            </ul>
+                            <button type="button" class="primary-btn tour-cta" data-waitlist-open data-interest-value="shopping">Join the waitlist</button>
+                        </div>
+                    </article>
+
+                    <article class="tour-panel" id="tour-panel-services" role="tabpanel" aria-labelledby="tour-tab-services" tabindex="0" data-tour-panel="services" hidden>
+                        <div class="tour-screen"><img src="assets/hero-phone-2.png" alt="Furvana local services concept with trainer profiles, ratings and booking options"></div>
+                        <div class="tour-copy">
+                            <p class="eyebrow">Local services</p>
+                            <h3>Find care that fits your routine.</h3>
+                            <p>The service concept helps pet parents explore providers, compare details and choose a convenient time.</p>
+                            <ul class="tour-benefits">
+                                <li>Browse service providers</li>
+                                <li>Compare ratings and specialties</li>
+                                <li>Review available booking options</li>
+                            </ul>
+                            <button type="button" class="primary-btn tour-cta" data-waitlist-open data-interest-value="services">Join the waitlist</button>
+                        </div>
+                    </article>
+
+                    <article class="tour-panel" id="tour-panel-protection" role="tabpanel" aria-labelledby="tour-tab-protection" tabindex="0" data-tour-panel="protection" hidden>
+                        <div class="tour-screen"><img src="assets/hero-phone-3.png" alt="Furvana insurance concept showing sample coverage details for pets"></div>
+                        <div class="tour-copy">
+                            <p class="eyebrow">Pet protection</p>
+                            <h3>Make protection easier to understand.</h3>
+                            <p>Preview how plan information could be organised. Any real policy, coverage and price will depend on the insurer and plan available.</p>
+                            <ul class="tour-benefits">
+                                <li>Review sample coverage categories</li>
+                                <li>Understand plan details in one view</li>
+                                <li>Keep protection information close</li>
+                            </ul>
+                            <button type="button" class="primary-btn tour-cta" data-waitlist-open data-interest-value="insurance">Join the waitlist</button>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section id="showcase" class="section showcase">
         <div class="container showcase-grid">
             <div class="showcase-copy">
@@ -229,6 +324,36 @@ content="https://furvana.in/assets/og-image.png">
                     <h3>Human support</h3>
                     <p>Friendly expert support when you need it most.</p>
                 </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="faq" class="section faq" aria-labelledby="faq-title">
+        <div class="container faq-grid">
+            <div class="faq-intro">
+                <p class="eyebrow">Good questions</p>
+                <h2 id="faq-title">A few things to know.</h2>
+                <p>Furvana is at an early-access stage. Here is what the current preview includes.</p>
+                <a class="secondary-btn" href="mailto:aniruddha@furvana.in?subject=Furvana%20Question">Ask us a question</a>
+            </div>
+
+            <div class="faq-list">
+                <details class="faq-item">
+                    <summary>Can I shop or book a service today?</summary>
+                    <p>Not yet. This website is currently an early-access preview. Orders, service bookings and insurance purchases are not available here today.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>What is Furvana planning to bring together?</summary>
+                    <p>The product preview explores pet profiles and care guidance, a pet-focused marketplace, local services and pet protection information.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Which cities will be supported?</summary>
+                    <p>Furvana is being built for pet families across India. Add your city to the waitlist; launch areas and service availability will be shared as they are confirmed.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>What do I need to join the waitlist?</summary>
+                    <p>Your name and email are required. Phone, city, pet type and the feature you are most interested in are optional.</p>
+                </details>
             </div>
         </div>
     </section>
@@ -300,6 +425,33 @@ content="https://furvana.in/assets/og-image.png">
                         <span class="waitlist-error" data-error-for="pet_type" role="alert"></span>
                     </div>
 
+                    <fieldset class="waitlist-field-group interest-fieldset" data-error-group="interest" aria-describedby="waitlist-interest-error">
+                        <legend>What are you most interested in? <span class="waitlist-optional">(optional)</span></legend>
+                        <div class="interest-options">
+                            <label class="interest-option">
+                                <input type="radio" name="interest" value="profiles">
+                                <span><strong>Daily care</strong><small>Profiles and reminders</small></span>
+                            </label>
+                            <label class="interest-option">
+                                <input type="radio" name="interest" value="shopping">
+                                <span><strong>Shopping</strong><small>Food and essentials</small></span>
+                            </label>
+                            <label class="interest-option">
+                                <input type="radio" name="interest" value="services">
+                                <span><strong>Local services</strong><small>Grooming, vet and training</small></span>
+                            </label>
+                            <label class="interest-option">
+                                <input type="radio" name="interest" value="insurance">
+                                <span><strong>Protection</strong><small>Insurance information</small></span>
+                            </label>
+                            <label class="interest-option interest-option--all">
+                                <input type="radio" name="interest" value="all">
+                                <span><strong>All of Furvana</strong><small>I want to explore everything</small></span>
+                            </label>
+                        </div>
+                        <span class="waitlist-error" id="waitlist-interest-error" data-error-for="interest" role="alert"></span>
+                    </fieldset>
+
                     <!-- Honeypot field: should remain empty. -->
                     <div class="waitlist-honeypot" aria-hidden="true">
                         <label for="waitlist-website">Website</label>
@@ -346,7 +498,7 @@ content="https://furvana.in/assets/og-image.png">
         </div>
     </footer>
 
-    <script src="script.js?v=2"></script>
+    <script src="script.js?v=3"></script>
 </body>
 
 </html>
