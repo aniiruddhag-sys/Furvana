@@ -1,24 +1,15 @@
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-// Generous because many mobile users in India can share one IP address.
-const RATE_LIMIT_MAX = 20;
+import { checkNameAndEmail, isRateLimited, json, normalize, readJson, tooManyAttempts } from '../_lib/form.js';
 
-export async function onRequestPost(context) {
-  const { request, env } = context;
+const PET_TYPES = new Set(['', 'Dog', 'Cat', 'Both', 'Other']);
+const INTERESTS = new Set(['', 'profiles', 'shopping', 'services', 'insurance', 'all']);
 
+export async function onRequestPost({ request, env }) {
   if (!env?.DB) {
     return json({ message: 'Waitlist service is not configured.' }, 500);
   }
 
-  let body;
-  try {
-    const contentType = request.headers.get('content-type') || '';
-    if (!contentType.toLowerCase().includes('application/json')) {
-      return json({ message: 'Request must be sent as JSON.' }, 415);
-    }
-    body = await request.json();
-  } catch {
-    return json({ message: 'Invalid request body.' }, 400);
-  }
+  const { body, error: requestError } = await readJson(request);
+  if (requestError) return requestError;
 
   const full_name = normalize(body?.full_name, 100);
   const email = normalize(body?.email, 254).toLowerCase();
@@ -26,44 +17,25 @@ export async function onRequestPost(context) {
   const city = normalize(body?.city, 100);
   const pet_type = normalize(body?.pet_type, 20);
   const interest = normalize(body?.interest, 20);
-  const website = normalize(body?.website, 200);
 
   // Honeypot: genuine users should never fill this hidden field.
-  if (website) {
+  if (normalize(body?.website, 200)) {
     return json({ success: true }, 200);
   }
 
   const fieldErrors = {};
-
-  if (!full_name) {
-    fieldErrors.full_name = 'Please enter your name.';
-  } else if (full_name.length < 2) {
-    fieldErrors.full_name = 'Please enter your full name.';
-  }
-
-  if (!email) {
-    fieldErrors.email = 'Please enter your email address.';
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    fieldErrors.email = 'Please enter a valid email address.';
-  }
-
-  const allowedPetTypes = new Set(['', 'Dog', 'Cat', 'Both', 'Other']);
-  if (!allowedPetTypes.has(pet_type)) {
+  checkNameAndEmail(fieldErrors, full_name, email);
+  if (!PET_TYPES.has(pet_type)) {
     fieldErrors.pet_type = 'Please select a valid pet type.';
   }
-
-  const allowedInterests = new Set(['', 'profiles', 'shopping', 'services', 'insurance', 'all']);
-  if (!allowedInterests.has(interest)) {
+  if (!INTERESTS.has(interest)) {
     fieldErrors.interest = 'Please select a valid area of interest.';
   }
-
   if (Object.keys(fieldErrors).length > 0) {
     return json({ message: 'Please check your details.', fieldErrors }, 400);
   }
 
-  if (await isRateLimited(env.DB, request.headers.get('cf-connecting-ip'))) {
-    return json({ message: 'Too many attempts. Please try again in a few minutes.' }, 429);
-  }
+  if (await isRateLimited(env.DB, request, 'waitlist')) return tooManyAttempts();
 
   try {
     const existing = await env.DB
@@ -94,52 +66,4 @@ export async function onRequestPost(context) {
     console.error('Waitlist signup failed:', message);
     return json({ message: 'Something went wrong. Please try again.' }, 500);
   }
-}
-
-async function isRateLimited(db, ip) {
-  if (!ip) return false;
-
-  try {
-    const windowStart = Math.floor(Date.now() / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
-    const ipHash = await sha256(`${windowStart}:${ip}`);
-
-    await db
-      .prepare('DELETE FROM waitlist_rate_limit WHERE window_start < ?')
-      .bind(windowStart)
-      .run();
-
-    const row = await db
-      .prepare(`
-        INSERT INTO waitlist_rate_limit (ip_hash, window_start) VALUES (?, ?)
-        ON CONFLICT (ip_hash, window_start) DO UPDATE SET attempts = attempts + 1
-        RETURNING attempts
-      `)
-      .bind(ipHash, windowStart)
-      .first();
-
-    return row.attempts > RATE_LIMIT_MAX;
-  } catch (error) {
-    // A limiter problem should never block a genuine signup.
-    console.error('Waitlist rate limit unavailable:', error instanceof Error ? error.message : error);
-    return false;
-  }
-}
-
-async function sha256(value) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function normalize(value, maxLength) {
-  return String(value ?? '').trim().slice(0, maxLength);
-}
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=UTF-8',
-      'Cache-Control': 'no-store',
-    },
-  });
 }
