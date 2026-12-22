@@ -48,6 +48,7 @@ document.addEventListener('keydown', (event) => {
 
     panels.forEach((panel) => {
       const isActive = panel.dataset.tourPanel === activeName;
+      panel.classList.toggle('is-entering', isActive && panel.hidden);
       panel.hidden = !isActive;
     });
 
@@ -97,24 +98,143 @@ if (progressFill) {
   updateProgress();
 }
 
-// Fade-in sections when they enter the viewport (respect prefers-reduced-motion)
+// Reveal content and draw the route, safe zone and readings the first time they are seen.
+// The hiding classes are added here, so everything stays visible without this script.
 (function () {
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!('IntersectionObserver' in window)) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const els = document.querySelectorAll('.will-fade');
-  if (!els.length) return;
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(({ isIntersecting, target }) => {
+      if (!isIntersecting) return;
+      target.classList.add('in-view');
+      observer.unobserve(target);
+    });
+  }, { threshold: 0.15, rootMargin: '0px 0px -6% 0px' });
 
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('in-view');
-        io.unobserve(entry.target);
+  const watch = (el, hidingClass) => {
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.classList.add(hidingClass);
+    observer.observe(el);
+  };
+
+  document.querySelectorAll('[data-reveal-group]').forEach((group) => {
+    group.querySelectorAll('[data-reveal]').forEach((el, index) => {
+      el.style.setProperty('--reveal-delay', `${index * 90}ms`);
+    });
+  });
+  document.querySelectorAll('[data-reveal]').forEach((el) => {
+    // Hand transitions back to the element's own hover styles once it has arrived.
+    el.addEventListener('transitionend', (event) => {
+      if (event.target === el && el.classList.contains('in-view')) {
+        el.classList.remove('will-fade', 'in-view');
       }
     });
-  }, { threshold: 0.12 });
-
-  els.forEach((el) => io.observe(el));
+    watch(el, 'will-fade');
+  });
+  document.querySelectorAll('[data-draw]').forEach((el) => watch(el, 'will-draw'));
 })();
+
+// Validation, error messages and submission shared by the waitlist and partner forms.
+const setUpForm = ({ form, endpoint, requiredFields, busyLabel, onSuccess }) => {
+  const submitButton = form.querySelector('button[type="submit"]');
+  const submitLabel = submitButton.querySelector('.waitlist-submit-label');
+  const idleLabel = submitLabel.textContent;
+  const formError = form.querySelector('[data-form-error]');
+  const errorElements = new Map(
+    Array.from(form.querySelectorAll('[data-error-for]')).map((el) => [el.dataset.errorFor, el])
+  );
+
+  const showFormError = (message) => {
+    formError.textContent = message;
+    formError.classList.toggle('is-visible', Boolean(message));
+  };
+
+  const setFieldError = (name, message) => {
+    const error = errorElements.get(name);
+    if (error) error.textContent = message;
+    const field = form.elements[name];
+    const target = field?.classList ? field : form.querySelector(`[data-error-group="${name}"]`);
+    target?.classList.add('has-error');
+  };
+
+  const clearErrors = () => {
+    showFormError('');
+    errorElements.forEach((el) => {
+      el.textContent = '';
+    });
+    form.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
+  };
+
+  const showFieldErrors = (fieldErrors) => {
+    Object.entries(fieldErrors).forEach(([name, message]) => setFieldError(name, message));
+    form.querySelector('input.has-error, select.has-error, [data-error-group].has-error input')?.focus();
+  };
+
+  const setBusy = (busy) => {
+    submitButton.disabled = busy;
+    submitLabel.textContent = busy ? busyLabel : idleLabel;
+  };
+
+  const findErrors = (data) => {
+    const fieldErrors = {};
+    Object.entries(requiredFields).forEach(([name, message]) => {
+      if (!data[name]) fieldErrors[name] = message;
+    });
+    if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+      fieldErrors.email = 'Please enter a valid email address.';
+    }
+    return fieldErrors;
+  };
+
+  form.addEventListener('input', ({ target }) => {
+    const error = errorElements.get(target.name);
+    if (error) error.textContent = '';
+    target.classList.remove('has-error');
+    target.closest('[data-error-group]')?.classList.remove('has-error');
+    showFormError('');
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearErrors();
+
+    const data = Object.fromEntries(
+      Array.from(new FormData(form), ([name, value]) => [name, String(value).trim()])
+    );
+
+    const fieldErrors = findErrors(data);
+    if (Object.keys(fieldErrors).length) {
+      showFieldErrors(fieldErrors);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const result = await response.json().catch(() => ({}));
+
+      // 409 means these details are already saved, which is a success for the visitor.
+      if (response.ok || response.status === 409) {
+        onSuccess();
+      } else if (response.status === 400 && result.fieldErrors) {
+        showFieldErrors(result.fieldErrors);
+      } else {
+        showFormError(result.message || 'We couldn’t send your details. Please try again.');
+      }
+    } catch {
+      showFormError('We couldn’t send your details. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  return { clearErrors };
+};
 
 // Furvana waitlist modal and D1-backed submission.
 (function () {
@@ -122,75 +242,16 @@ if (progressFill) {
   const form = document.querySelector('#waitlist-form');
   const formView = document.querySelector('#waitlist-form-view');
   const successView = document.querySelector('#waitlist-success');
-  const submitButton = document.querySelector('#waitlist-submit');
-  const formError = document.querySelector('#waitlist-form-error');
   const successMessage = document.querySelector('#waitlist-success-message');
   const shareButton = document.querySelector('#waitlist-share');
   const shareStatus = document.querySelector('#waitlist-share-status');
   const openers = document.querySelectorAll('[data-waitlist-open]');
   const closeButtons = document.querySelectorAll('[data-waitlist-close]');
 
-  if (!modal || !form || !formView || !successView || !submitButton || !formError || !successMessage || !shareButton || !shareStatus) return;
+  if (!modal || !form || !formView || !successView || !successMessage || !shareButton || !shareStatus) return;
 
   const firstInput = document.querySelector('#waitlist-name');
   let lastTrigger = null;
-
-  const errorElements = new Map(
-    Array.from(document.querySelectorAll('[data-error-for]')).map((el) => [el.dataset.errorFor, el])
-  );
-
-  const clearErrors = () => {
-    formError.textContent = '';
-    formError.classList.remove('is-visible');
-    errorElements.forEach((el) => {
-      el.textContent = '';
-    });
-    form.querySelectorAll('.has-error').forEach((field) => field.classList.remove('has-error'));
-  };
-
-  const setFieldError = (name, message) => {
-    const error = errorElements.get(name);
-    const field = form.elements[name];
-    if (error) error.textContent = message;
-    if (field?.classList) {
-      field.classList.add('has-error');
-    } else {
-      const group = Array.from(form.querySelectorAll('[data-error-group]'))
-        .find((element) => element.dataset.errorGroup === name);
-      group?.classList.add('has-error');
-    }
-  };
-
-  const focusFirstError = () => {
-    form.querySelector('input.has-error, select.has-error, textarea.has-error, [data-error-group].has-error input')?.focus();
-  };
-
-  const validateClientSide = (data) => {
-    clearErrors();
-    let valid = true;
-
-    if (!data.full_name) {
-      setFieldError('full_name', 'Please enter your name.');
-      valid = false;
-    }
-
-    if (!data.email) {
-      setFieldError('email', 'Please enter your email address.');
-      valid = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-      setFieldError('email', 'Please enter a valid email address.');
-      valid = false;
-    }
-
-    return valid;
-  };
-
-  const setSubmitState = (loading) => {
-    submitButton.disabled = loading;
-    submitButton.classList.toggle('is-loading', loading);
-    const label = submitButton.querySelector('.waitlist-submit-label');
-    if (label) label.textContent = loading ? 'Joining…' : 'Join the Waitlist';
-  };
 
   const openModal = (trigger) => {
     lastTrigger = trigger || document.activeElement;
@@ -219,7 +280,6 @@ if (progressFill) {
     modal.setAttribute('aria-hidden', 'true');
     modal.inert = true;
     document.body.classList.remove('waitlist-open');
-    setSubmitState(false);
 
     if (lastTrigger && typeof lastTrigger.focus === 'function') {
       window.setTimeout(() => lastTrigger.focus(), 40);
@@ -320,86 +380,38 @@ if (progressFill) {
     }
   });
 
-  form.querySelectorAll('input, select').forEach((field) => {
-    field.addEventListener('input', () => {
-      const error = errorElements.get(field.name);
-      if (error) error.textContent = '';
-      field.classList.remove('has-error');
-      field.closest('[data-error-group]')?.classList.remove('has-error');
-      formError.textContent = '';
-      formError.classList.remove('is-visible');
-    });
-    field.addEventListener('change', () => {
-      const error = errorElements.get(field.name);
-      if (error) error.textContent = '';
-      field.classList.remove('has-error');
-      field.closest('[data-error-group]')?.classList.remove('has-error');
-    });
+  const { clearErrors } = setUpForm({
+    form,
+    endpoint: '/api/waitlist',
+    requiredFields: {
+      full_name: 'Please enter your name.',
+      email: 'Please enter your email address.',
+    },
+    busyLabel: 'Joining…',
+    onSuccess: showSuccess,
   });
+})();
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
+// Partner sign-up.
+(function () {
+  const form = document.querySelector('#partner-form');
+  const success = document.querySelector('#partner-success');
+  if (!form || !success) return;
 
-    const formData = new FormData(form);
-    const data = {
-      full_name: String(formData.get('full_name') || '').trim(),
-      email: String(formData.get('email') || '').trim().toLowerCase(),
-      phone: String(formData.get('phone') || '').trim(),
-      city: String(formData.get('city') || '').trim(),
-      pet_type: String(formData.get('pet_type') || '').trim(),
-      interest: String(formData.get('interest') || '').trim(),
-      website: String(formData.get('website') || '').trim(),
-    };
-
-    if (!validateClientSide(data)) {
-      focusFirstError();
-      return;
-    }
-
-    // The honeypot is intentionally hidden from normal users.
-    if (data.website) {
-      showSuccess();
-      return;
-    }
-
-    setSubmitState(true);
-    formError.textContent = '';
-    formError.classList.remove('is-visible');
-
-    try {
-      const response = await fetch('/api/waitlist', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        if (response.status === 400 && result.fieldErrors) {
-          Object.entries(result.fieldErrors).forEach(([field, message]) => {
-            setFieldError(field, message);
-          });
-          focusFirstError();
-        } else if (response.status === 409) {
-          showSuccess();
-        } else {
-          throw new Error(result.message || 'Unable to join the waitlist.');
-        }
-        return;
-      }
-
-      showSuccess();
-    } catch (error) {
-      formError.textContent = error instanceof Error && error.message
-        ? error.message
-        : 'Something went wrong. Please try again.';
-      formError.classList.add('is-visible');
-    } finally {
-      setSubmitState(false);
-    }
+  setUpForm({
+    form,
+    endpoint: '/api/partners',
+    requiredFields: {
+      full_name: 'Please enter your name.',
+      email: 'Please enter your email address.',
+      city: 'Please enter the city you work in.',
+      service: 'Please choose the service you offer.',
+    },
+    busyLabel: 'Sending…',
+    onSuccess: () => {
+      form.hidden = true;
+      success.hidden = false;
+      success.focus();
+    },
   });
 })();
