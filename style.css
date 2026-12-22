@@ -1139,6 +1139,14 @@ body.waitlist-open {
   text-align: center;
 }
 
+.waitlist-privacy a,
+.about-card a,
+.footer-right a,
+.legal a {
+  color: var(--green-strong);
+  text-decoration: underline;
+}
+
 .waitlist-honeypot {
   position: absolute !important;
   width: 1px !important;
@@ -1710,4 +1718,27 @@ body.waitlist-open {
   .waitlist-success-actions .secondary-btn {
     transition: none !important;
   }
+}
+
+
+/* Privacy policy */
+.legal {
+  max-width: 760px;
+  padding: 3rem 0 5rem;
+}
+
+.legal h1 {
+  margin: 2rem 0 0.5rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.1;
+}
+
+.legal h2 {
+  margin: 2.2rem 0 0.5rem;
+  font-size: 1.3rem;
+}
+
+.legal p,
+.legal li {
+  color: var(--muted);
 }

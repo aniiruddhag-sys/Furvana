@@ -1,3 +1,7 @@
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+// Generous because many mobile users in India can share one IP address.
+const RATE_LIMIT_MAX = 20;
+
 export async function onRequestPost(context) {
   const { request, env } = context;
 
@@ -57,6 +61,10 @@ export async function onRequestPost(context) {
     return json({ message: 'Please check your details.', fieldErrors }, 400);
   }
 
+  if (await isRateLimited(env.DB, request.headers.get('cf-connecting-ip'))) {
+    return json({ message: 'Too many attempts. Please try again in a few minutes.' }, 429);
+  }
+
   try {
     const existing = await env.DB
       .prepare('SELECT id FROM waitlist WHERE email = ? LIMIT 1')
@@ -79,12 +87,47 @@ export async function onRequestPost(context) {
   } catch (error) {
     // The UNIQUE constraint protects against duplicate emails even if two requests race.
     const message = error instanceof Error ? error.message : '';
-    if (/unique|constraint/i.test(message)) {
+    if (/UNIQUE constraint failed: waitlist\.email/i.test(message)) {
       return json({ success: true, alreadyJoined: true }, 409);
     }
 
+    console.error('Waitlist signup failed:', message);
     return json({ message: 'Something went wrong. Please try again.' }, 500);
   }
+}
+
+async function isRateLimited(db, ip) {
+  if (!ip) return false;
+
+  try {
+    const windowStart = Math.floor(Date.now() / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
+    const ipHash = await sha256(`${windowStart}:${ip}`);
+
+    await db
+      .prepare('DELETE FROM waitlist_rate_limit WHERE window_start < ?')
+      .bind(windowStart)
+      .run();
+
+    const row = await db
+      .prepare(`
+        INSERT INTO waitlist_rate_limit (ip_hash, window_start) VALUES (?, ?)
+        ON CONFLICT (ip_hash, window_start) DO UPDATE SET attempts = attempts + 1
+        RETURNING attempts
+      `)
+      .bind(ipHash, windowStart)
+      .first();
+
+    return row.attempts > RATE_LIMIT_MAX;
+  } catch (error) {
+    // A limiter problem should never block a genuine signup.
+    console.error('Waitlist rate limit unavailable:', error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
+async function sha256(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function normalize(value, maxLength) {

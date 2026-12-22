@@ -226,6 +226,26 @@ if (progressFill) {
     }
   };
 
+  const keepFocusInModal = (event) => {
+    const dialog = modal.querySelector('.waitlist-dialog');
+    const focusable = Array.from(dialog.querySelectorAll('a[href], button, input, select'))
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+    if (!focusable.length) return;
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    const isOutside = !dialog.contains(active);
+
+    if (event.shiftKey && (active === first || isOutside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || isOutside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   const successMessages = {
     profiles: 'Thanks for sharing that daily care is your priority. We’ll keep you posted as Furvana takes shape.',
     shopping: 'Thanks for sharing that shopping for your pet matters most. We’ll keep you posted as Furvana takes shape.',
@@ -244,7 +264,7 @@ if (progressFill) {
   const shareWaitlist = async () => {
     const shareUrl = document.querySelector('link[rel="canonical"]')?.href ||
       new URL('/', window.location.origin).href;
-    const shareText = `Join me on the Furvana waitlist for pet care updates: ${shareUrl}`;
+    const shareText = 'Join me on the Furvana waitlist for pet care updates.';
     shareStatus.textContent = '';
 
     if (typeof navigator.share === 'function') {
@@ -265,7 +285,7 @@ if (progressFill) {
       if (!navigator.clipboard?.writeText) {
         throw new Error('Clipboard sharing is unavailable.');
       }
-      await navigator.clipboard.writeText(shareText);
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
       shareStatus.textContent = 'Invitation copied. Paste it into a message to a pet parent.';
     } catch {
       shareStatus.textContent = 'Sharing is unavailable in this browser. Copy furvana.in from the address bar to invite a pet parent.';
@@ -291,8 +311,12 @@ if (progressFill) {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+    if (!modal.classList.contains('is-open')) return;
+
+    if (event.key === 'Escape') {
       closeModal();
+    } else if (event.key === 'Tab') {
+      keepFocusInModal(event);
     }
   });
 
